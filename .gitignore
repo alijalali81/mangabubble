@@ -20,3 +20,15 @@ rad.json
 *.flf
 #Test results file
 TestResults.xml
+#datasets
+data/
+#DS_Store files
+.DS_Store
+#Python cache
+_code/__pycache__/
+*.pyc
+#Jupyter Notebook checkpoints
+.ipynb_checkpoints/
+# selected files
+code/data-processing.ipynb
+code/image-plot.ipynb
