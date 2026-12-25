@@ -1,6 +1,5 @@
 import torch
-import numpy as np
-from PIL import ImageDraw, ImageFont
+from PIL import ImageDraw
 
 
 def postprocess(outputs, processor, orig_size, box_threshold=0.05):

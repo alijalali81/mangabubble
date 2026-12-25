@@ -17,11 +17,16 @@ class GroundingDINOWrapper:
 
     def prepare_inputs(self, batch):
         """
-        Convert your dataset batch into the exact structure
-        Grounding-DINO expects.
+        Convert your dataset batch into a device-ready structure.
+
+        PIL images are left as-is because the processor handles them; tensors
+        are moved to the configured device.
         """
 
-        images = [img.to(self.device) for img in batch["images"]]
+        images = [
+            img.to(self.device) if torch.is_tensor(img) else img
+            for img in batch["images"]
+        ]
         captions = batch["prompts"]
         boxes = [b.to(self.device) for b in batch["boxes"]]
 

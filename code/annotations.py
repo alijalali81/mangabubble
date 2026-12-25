@@ -1,5 +1,7 @@
-from pathlib import Path
+"""Parser for the dataset's polygon-level XML annotations."""
+
 import xml.etree.ElementTree as ET
+
 
 def parse_annotation(xml_path):
     tree = ET.parse(xml_path)
@@ -21,17 +23,21 @@ def parse_annotation(xml_path):
                     y = int(ono.attrib[f"y{idx}"])
                     poly.append((x, y))
 
-            boxes.append({
-                "id": ono.attrib["id"],
-                "text": ono.text,
-                "polygon": poly
-            })
+            boxes.append(
+                {
+                    "id": ono.attrib["id"],
+                    "text": ono.text,
+                    "polygon": poly,
+                }
+            )
 
-        pages.append({
-            "index": page_index,
-            "width": width,
-            "height": height,
-            "boxes": boxes
-        })
+        pages.append(
+            {
+                "index": page_index,
+                "width": width,
+                "height": height,
+                "boxes": boxes,
+            }
+        )
 
     return pages

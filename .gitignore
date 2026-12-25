@@ -1,34 +1,35 @@
-### AL ###
-#Template for AL projects for Dynamics 365 Business Central
-#launch.json folder
-.vscode/
-#Cache folder
-.alcache/
-#Symbols folder
-.alpackages/
-#Snapshots folder
-.snapshots/
-#Testing Output folder
-.output/
-#Extension App-file
-*.app
-#Rapid Application Development File
-rad.json
-#Translation Base-file
-*.g.xlf
-#License-file
-*.flf
-#Test results file
-TestResults.xml
-#datasets
-data/
-#DS_Store files
-.DS_Store
-#Python cache
-_code/__pycache__/
-*.pyc
-#Jupyter Notebook checkpoints
+# ---------------------------------------------------------------------------
+# Dataset: third-party creative-licensed pages and annotations.
+# Do not commit the dataset itself; only this directory's README is tracked.
+# ---------------------------------------------------------------------------
+data/*
+!data/README.md
+
+# Model artifacts / training outputs
+gdino_lora_adapter/
+*.safetensors
+*.bin
+*.pt
+*.pth
+outputs/
+runs/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
+
+# Jupyter
 .ipynb_checkpoints/
-# selected files
-code/data-processing.ipynb
-code/image-plot.ipynb
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/

@@ -1,8 +1,12 @@
+"""Visualise polygon annotations on a manga page."""
+
+import argparse
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from PIL import Image, ImageDraw
+
 import matplotlib.pyplot as plt
-import sys
+from PIL import Image, ImageDraw
+
 
 def parse_annotation(xml_path):
     tree = ET.parse(xml_path)
@@ -25,58 +29,96 @@ def parse_annotation(xml_path):
                     y = int(ono.attrib[f"y{idx}"])
                     poly.append((x, y))
 
-            boxes.append({
-                "id": ono.attrib["id"],
-                "text": ono.text,
-                "polygon": poly
-            })
+            boxes.append(
+                {
+                    "id": ono.attrib["id"],
+                    "text": ono.text,
+                    "polygon": poly,
+                }
+            )
 
-        pages.append({
-            "index": page_index,
-            "width": width,
-            "height": height,
-            "boxes": boxes
-        })
+        pages.append(
+            {
+                "index": page_index,
+                "width": width,
+                "height": height,
+                "boxes": boxes,
+            }
+        )
 
     return pages
 
-def draw_page(image_path, page_data):
+
+def get_project_root():
+    # Case 1: running as a script -> __file__ exists
+    if "__file__" in globals():
+        return Path(__file__).resolve().parent.parent
+
+    # Case 2: running in Jupyter / IPython -> use current working directory
+    return Path.cwd().parent
+
+
+def draw_page(image_path, page_data, show=True):
+    """Draw annotated polygons and optionally display the result."""
     img = Image.open(image_path).convert("RGB")
     draw = ImageDraw.Draw(img, "RGBA")
 
     for box in page_data["boxes"]:
         poly = box["polygon"]
+        if len(poly) < 2:
+            continue
         draw.polygon(poly, outline=(255, 0, 0, 255), width=4)
-        # optional: draw label
         x0, y0 = poly[0]
-        draw.text((x0, y0), box["text"], fill=(255, 0, 0, 255))
+        draw.text((x0, y0), box["text"] or "", fill=(255, 0, 0, 255))
 
-    plt.figure(figsize=(10, 10))
-    plt.imshow(img)
-    plt.axis("off")
-    plt.show()
+    if show:
+        plt.figure(figsize=(10, 10))
+        plt.imshow(img)
+        plt.axis("off")
+        plt.show()
+
+    return img
 
 
-def get_project_root():
-    # Case 1: running as a script → __file__ exists
-    if "__file__" in globals():
-        return Path(__file__).resolve().parent.parent
-    
-    # Case 2: running in Jupyter / IPython → use current working directory
-    return Path.cwd().parent
+def parse_args(argv=None):
+    root = get_project_root()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-root", type=Path, default=root / "data")
+    parser.add_argument("--page-index", type=int, default=3)
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="Optional path to save the annotated page instead of only showing it.",
+    )
+    return parser.parse_args(argv)
 
-ROOT = get_project_root()
 
-data_root = ROOT / "data"
-xml_path = data_root / "annotations" / "RisingGirl.xml"
-img_dir = data_root /"images" / "RisingGirl"
+def main(argv=None):
+    args = parse_args(argv)
+    xml_path = args.data_root / "annotations" / "RisingGirl.xml"
+    img_dir = args.data_root / "images" / "RisingGirl"
 
-pages = parse_annotation(xml_path)
-    
-# pick a page that has boxes, e.g. page index 3
-page_idx = 3
-page_data = next(p for p in pages if p["index"] == page_idx)
+    pages = parse_annotation(xml_path)
+    page_data = next(
+        (p for p in pages if p["index"] == args.page_index), None
+    )
+    if page_data is None:
+        raise SystemExit(f"Page {args.page_index} not found in {xml_path}")
 
-image_path = img_dir / f"{page_idx:03d}.jpg"
+    image_path = img_dir / f"{args.page_index:03d}.jpg"
+    if not image_path.exists():
+        raise SystemExit(
+            f"Missing image {image_path}. Place the licensed dataset under "
+            f"{args.data_root} before running this script."
+        )
 
-draw_page(image_path, page_data)
+    img = draw_page(image_path, page_data, show=args.output is None)
+    if args.output is not None:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        img.save(args.output)
+        print(f"Saved annotated page to {args.output}")
+
+
+if __name__ == "__main__":
+    main()
