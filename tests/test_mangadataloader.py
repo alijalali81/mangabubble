@@ -31,18 +31,56 @@ def test_polygon_to_bbox():
 @pytest.mark.parametrize(
     ("mode", "expected"),
     [
-        ("japanese", "ドン, バタ"),
         ("category", "onomatopoeia"),
-        ("hybrid", "onomatopoeia: ドン, onomatopoeia: バタ"),
+        ("generic", "onomatopoeia. sound effect"),
+        ("japanese", "オノマトペ. 効果音"),
     ],
 )
 def test_build_text_prompt_modes(mode, expected):
-    assert build_text_prompt(["ドン", "バタ"], mode=mode) == expected
+    prompt = build_text_prompt(mode=mode)
+    assert prompt == expected
+    assert "ドン" not in prompt
+    assert "バタ" not in prompt
 
 
 def test_build_text_prompt_rejects_unknown_mode():
     with pytest.raises(ValueError, match="Unknown prompt mode"):
-        build_text_prompt(["ドン"], mode="unknown")
+        build_text_prompt(mode="unknown")
+
+
+def test_build_text_prompt_rejects_removed_oracle_modes():
+    with pytest.raises(ValueError, match="Unknown prompt mode"):
+        build_text_prompt(mode="hybrid")
+
+    with pytest.raises(ValueError, match="Unknown prompt mode"):
+        build_text_prompt(mode="japanese-label-list")
+
+
+@pytest.mark.parametrize(
+    "mode", ["category", "generic", "japanese"]
+)
+def test_dataset_prompts_are_label_free(tmp_path, mode):
+    img_dir = tmp_path / "images"
+    _save_image(img_dir / "000.jpg")
+    labels = ["UNIQUE_SFX_LABEL", "unique-sfx-label-2"]
+    pages = [
+        _page(
+            0,
+            [
+                _box(labels[0], [(10, 20), (50, 20), (50, 60), (10, 60)]),
+                _box(labels[1], [(1, 1), (9, 1), (9, 9)]),
+            ],
+        )
+    ]
+
+    dataset = MangaOnomatopoeiaDataset(pages, img_dir, prompt_mode=mode)
+    sample = dataset[0]
+
+    assert sample["prompt"] == build_text_prompt(mode=mode)
+    for label in labels:
+        assert label not in sample["prompt"]
+    # Ground-truth labels remain available as metadata, just not as prompts.
+    assert sample["labels"] == labels
 
 
 def test_dataset_filters_empty_and_missing_pages(tmp_path):
@@ -58,13 +96,14 @@ def test_dataset_filters_empty_and_missing_pages(tmp_path):
         ),
     ]
 
-    dataset = MangaOnomatopoeiaDataset(pages, img_dir, prompt_mode="hybrid")
+    dataset = MangaOnomatopoeiaDataset(pages, img_dir, prompt_mode="generic")
 
     assert len(dataset) == 1
     sample = dataset[0]
     assert sample["page_index"] == 0
     assert sample["labels"] == ["ドン"]
-    assert sample["prompt"] == "onomatopoeia: ドン"
+    assert sample["prompt"] == "onomatopoeia. sound effect"
+    assert "ドン" not in sample["prompt"]
     assert isinstance(sample["image"], Image.Image)
     assert sample["boxes"].tolist() == [[10.0, 20.0, 50.0, 60.0]]
     assert sample["polygons"] == [[(10, 20), (50, 20), (50, 60), (10, 60)]]
@@ -88,7 +127,8 @@ def test_dataset_skips_malformed_polygons(tmp_path):
 
     assert sample["labels"] == ["good"]
     assert sample["boxes"].tolist() == [[5.0, 5.0, 20.0, 20.0]]
-    assert sample["prompt"] == "good"
+    assert sample["prompt"] == "オノマトペ. 効果音"
+    assert "good" not in sample["prompt"]
 
 
 def test_dataset_applies_transform(tmp_path):

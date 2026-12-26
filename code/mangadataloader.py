@@ -17,19 +17,23 @@ def polygon_to_bbox(poly):
 # -----------------------------
 # Text Prompt Builder
 # -----------------------------
-def build_text_prompt(labels, mode="hybrid"):
-    """
-    labels: list of strings (onomatopoeia text)
-    mode: "japanese", "category", "hybrid"
-    """
-    if mode == "japanese":
-        return ", ".join(labels)
+# Prompts must be generic: they must never contain ground-truth label text,
+# otherwise evaluation is oracle-conditioned and leaks the answer.
+PROMPT_TEMPLATES = {
+    "category": "onomatopoeia",
+    "generic": "onomatopoeia. sound effect",
+    "japanese": "オノマトペ. 効果音",
+}
 
-    if mode == "category":
-        return "onomatopoeia"
 
-    if mode == "hybrid":
-        return ", ".join([f"onomatopoeia: {lbl}" for lbl in labels])
+def build_text_prompt(mode="category"):
+    """Return a label-free detection prompt for the given mode.
+
+    mode: "category" (English class name), "generic" (English synonyms) or
+    "japanese" (Japanese synonyms; requires a Japanese-capable text encoder).
+    """
+    if mode in PROMPT_TEMPLATES:
+        return PROMPT_TEMPLATES[mode]
 
     raise ValueError(f"Unknown prompt mode: {mode}")
 
@@ -38,13 +42,17 @@ def build_text_prompt(labels, mode="hybrid"):
 # Dataset Class
 # -----------------------------
 class MangaOnomatopoeiaDataset(Dataset):
-    def __init__(self, pages, img_dir, transform=None, prompt_mode="hybrid"):
+    def __init__(self, pages, img_dir, transform=None, prompt_mode="category"):
         """
         pages: parsed XML structure
         img_dir: path to images directory
         transform: DetectionTransforms instance
-        prompt_mode: "japanese", "category", "hybrid"
+        prompt_mode: label-free prompt template ("category", "generic",
+            "japanese"). Ground-truth label strings are never placed in prompts.
         """
+        if prompt_mode not in PROMPT_TEMPLATES:
+            raise ValueError(f"Unknown prompt mode: {prompt_mode}")
+
         self.img_dir = Path(img_dir)
         self.transform = transform
         self.prompt_mode = prompt_mode
@@ -96,8 +104,8 @@ class MangaOnomatopoeiaDataset(Dataset):
         if self.transform:
             img, boxes, polygons = self.transform(img, boxes, polygons)
 
-        # Build text prompt
-        prompt = build_text_prompt(labels, mode=self.prompt_mode)
+        # Build a label-free text prompt (never inject ground-truth text).
+        prompt = build_text_prompt(mode=self.prompt_mode)
 
         return {
             "image": img,

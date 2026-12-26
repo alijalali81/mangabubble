@@ -1,15 +1,16 @@
 import torch
 
+from gdino_utils import resolve_device
+
+
 class GroundingDINOWrapper:
     def __init__(self, model, processor, device=None):
         """
         model: a loaded Grounding-DINO model
         processor: the Hugging Face processor
-        device: "cuda" or "cpu"
+        device: "cuda", "mps" or "cpu" (auto-detected when None)
         """
-        
-        if device is None:
-            device = "cuda" if torch.cuda.is_available() else "cpu"
+        device = resolve_device(device)
 
         self.device = device
         self.model = model.to(device)

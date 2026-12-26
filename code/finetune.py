@@ -7,16 +7,19 @@ import torch
 from peft import LoraConfig, get_peft_model
 from torch.optim import AdamW
 from torch.utils.data import DataLoader
-from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor
 
 from annotations import parse_annotation
 from gdino_loss import GroundingDINOLoss, build_targets
+from gdino_utils import resolve_device
 from gdino_wrapper import GroundingDINOWrapper
 from mangadataloader import MangaOnomatopoeiaDataset, detection_collate_fn
 from matcher import HungarianMatcher
+from text_encoder import (
+    DEFAULT_MODEL_ID,
+    DEFAULT_TEXT_ENCODER,
+    load_multilingual_gdino,
+)
 from transforms import DetectionTransforms
-
-DEFAULT_MODEL_ID = "IDEA-Research/grounding-dino-base"
 
 
 def create_lora_model(
@@ -47,13 +50,15 @@ def train_lora(
     lr: float = 1e-4,
     device: str | None = None,
     model_id: str = DEFAULT_MODEL_ID,
+    text_encoder_id: str = DEFAULT_TEXT_ENCODER,
     output_dir: str | Path = "gdino_lora_adapter",
 ):
-    if device is None:
-        device = "cuda" if torch.cuda.is_available() else "cpu"
+    device = resolve_device(device)
 
-    processor = AutoProcessor.from_pretrained(model_id)
-    model = AutoModelForZeroShotObjectDetection.from_pretrained(model_id)
+    model, processor = load_multilingual_gdino(
+        model_id=model_id,
+        text_encoder_id=text_encoder_id,
+    )
     gdino = GroundingDINOWrapper(model, processor, device=device)
 
     gdino.model = create_lora_model(gdino).to(device)
@@ -99,7 +104,7 @@ def build_dataloader(data_root: Path, batch_size: int = 2, num_workers: int = 0)
         pages=pages,
         img_dir=img_dir,
         transform=DetectionTransforms(resize=(800, 800), augment=True),
-        prompt_mode="hybrid",
+        prompt_mode="category",
     )
     return DataLoader(
         dataset,
@@ -120,6 +125,11 @@ def parse_args(argv=None):
         help="Directory containing annotations/ and images/ (gitignored).",
     )
     parser.add_argument("--model-id", default=DEFAULT_MODEL_ID)
+    parser.add_argument(
+        "--text-encoder",
+        default=DEFAULT_TEXT_ENCODER,
+        help="BERT-compatible text encoder id (default: multilingual BERT).",
+    )
     parser.add_argument("--output-dir", type=Path, default=root / "gdino_lora_adapter")
     parser.add_argument("--epochs", type=int, default=5)
     parser.add_argument("--batch-size", type=int, default=2)
@@ -146,6 +156,7 @@ def main(argv=None):
         lr=args.lr,
         device=args.device,
         model_id=args.model_id,
+        text_encoder_id=args.text_encoder,
         output_dir=args.output_dir,
     )
 
