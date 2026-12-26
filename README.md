@@ -1,6 +1,6 @@
-# MangaBubble
+# VLM SFX Grounding
 
-[![tests](https://github.com/alijalali81/mangabubble/actions/workflows/tests.yml/badge.svg)](https://github.com/alijalali81/mangabubble/actions/workflows/tests.yml)
+[![tests](https://github.com/alijalali81/vlm-sfx-grounding/actions/workflows/tests.yml/badge.svg)](https://github.com/alijalali81/vlm-sfx-grounding/actions/workflows/tests.yml)
 
 Grounding DINO experiments for detecting manga onomatopoeia and sound-effect
 polygons. The repository contains the data pipeline, annotation visualisation,
